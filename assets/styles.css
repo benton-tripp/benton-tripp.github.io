@@ -5,7 +5,7 @@
    throughout the stylesheet.
 ============================================================ */
 :root {
-  --min-width: 340px;
+  --min-width: min(340px, 100%);
   --color-bg-body: #444;
   --color-text-body: #e0e0e0;
   --color-bg-wrapper: #323232;
@@ -439,6 +439,20 @@ Contact Page Styles
     Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
 }
 
+/* Keep display math within the text column on narrow screens. */
+.post-content mjx-container[display="true"] > svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Allow breaks between related groups of terms in long equations. */
+.post-content .wrapping-equation {
+  text-align: center;
+  line-height: 2;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
 .post-content pre {
   background-color: #242424;
   border-radius: 4px;
@@ -532,7 +546,7 @@ Contact Page Styles
 .post-content .sdm-eda-img {
   width: 80%;
   margin: 5px;
-  min-width: 320px;
+  min-width: min(320px, calc(100% - 12px)); /* Allow for margins and borders. */
   max-width: 700px;
   height: auto;
   border: 1px solid #aaa;

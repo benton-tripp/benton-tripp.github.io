@@ -184,17 +184,11 @@ The diagnostic suggests that the coordinate-only nonlinear model is less reliabl
 
 The temporal run adds cyclic day-of-year terms and no raster covariates. Within that run, the nonlinear model has the best full-window likelihood and AIC. The fitted linear temporal model is
 
-$$
-\lambda_{\text{reported}}(s,t)
-=
-\exp(
--26.2553
--0.8310x
-+0.2783y
--0.2509\sin_{\text{doy}}
--1.2839\cos_{\text{doy}}
-).
-$$
+<div class="wrapping-equation">
+  \(\lambda_{\text{reported}}(s,t) = \exp(-26.2553\)
+  \(-\:0.8310x + 0.2783y\)
+  \(-\:0.2509\sin_{\text{doy}} - 1.2839\cos_{\text{doy}}).\)
+</div>
 
 The seasonal terms are large relative to the coordinate slopes, which is plausible for a migratory bird. But the model is still fitting reported observations, not abundance.
 
