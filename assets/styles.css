@@ -490,6 +490,29 @@ Contact Page Styles
   color: var(--color-link-hover);
 }
 
+/* Keep the model comparisons readable in a narrow post column. */
+.post-content .model-results {
+  width: 100%;
+  max-width: 38rem;
+  border-collapse: collapse;
+  font-size: clamp(0.8125rem, 4vw, 1rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.post-content .model-results th,
+.post-content .model-results td {
+  padding: 0.4em clamp(0.2em, 1vw, 0.75em);
+  text-align: left;
+  border-bottom: 1px solid #666;
+}
+
+.post-content .model-results th:nth-last-child(-n+2),
+.post-content .model-results td:nth-last-child(-n+2) {
+  text-align: right;
+  white-space: nowrap;
+}
+
 .post-content .journal-table {
   border-collapse: collapse;
   border-spacing: 0;

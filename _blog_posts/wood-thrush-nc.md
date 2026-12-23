@@ -2,21 +2,26 @@
 layout: post
 title: "Modeling Reported Wood Thrush Intensity with a PyTorch IPPP"
 permalink: /blog_posts/wood-thrush-nc
+last_modified_at: 2026-12-23
 ---
 
-In a prior post, I used a controlled spatial point pattern to check that a PyTorch IPPP could reproduce a classical homogeneous baseline and fit a simple inhomogeneous model. Here I use the same framework on a less controlled presence-only dataset, where the points are reported wildlife observations rather than mapped events from a designed study plot.
+## Data and Sampling
 
-The data are Wood Thrush observations from eBird in North Carolina from 2020 through 2023. This changes the interpretation of the fitted intensity. A tree in a mapped study plot is a point in a designed observation window. An eBird record is a reported observation. It depends on where Wood Thrush occurred, where observers went, whether the bird was detected, and whether the observation was reported.
+In the Longleaf study, I tested a PyTorch implementation of an inhomogeneous Poisson point process (IPPP) on mapped trees. Here I use the same framework to compare linear and neural models of 825 Wood Thrush records from North Carolina.
 
-For that reason, the fitted surface in this post is reported observation intensity. It is not abundance, and it should not be read as a direct species distribution surface. I write the target informally as
+I queried [eBird’s historical observations](https://documenter.getpostman.com/view/664302/S1ENwy59?version=latest) for each day from 2020 through 2023. For each species, the statewide query selects the latest observation on that date. A day with dozens of Wood Thrush reports can therefore contribute only one record, just like a day with a single report.
+
+The maps show where and when those records occur. Observer activity, detection and the daily selection rule all affect that pattern. The data alone cannot establish how many birds were present. I denote the intensity of the selected records by
 
 $$
 \lambda_{\text{reported}}(s,t,z),
 $$
 
-where $s$ is location, $t$ is time, and $z$ represents optional environmental covariates. The model is still an IPPP, but the points being modeled are reported observations.
+where $s$ is location, $t$ is time, and $z$ represents optional environmental covariates.
 
-The IPPP likelihood has the same structure as before:
+## Model Specification
+
+For a spatial observation window $W$, the IPPP log-likelihood is
 
 $$
 \log L(\lambda)
@@ -26,11 +31,9 @@ $$
 \int_W \lambda(u)\,du.
 $$
 
-For the temporal runs, the window is effectively a space-time window rather than only a spatial one. The integral is then over locations and time bins. In code, this means the quadrature grid has to carry the right exposure: area for spatial-only models, and area times time-bin width for temporal models.
+For the temporal models, I integrated intensity over both space and time. I fit the models in `EPSG:5070`, an equal-area coordinate reference system, because the integral depends on the area of each cell. I plotted the results in longitude and latitude.
 
-The data are fit in `EPSG:5070`, an equal-area coordinate reference system. That matters because the likelihood uses area weights. The figures are rendered in longitude and latitude for readability.
-
-The PyTorch framework from the Longleaf post already had the Berman-Turner likelihood. The Wood Thrush version extends the feature matrix. Each quadrature row can contain standardized coordinates, optional raster covariates, and optional cyclic day-of-year features:
+I used the same Berman-Turner quadrature method as in the Longleaf study. I extended the feature matrix to include optional raster covariates and cyclic day-of-year terms alongside the coordinates.
 
 ```python
 def make_features(
@@ -53,18 +56,7 @@ def make_features(
     return np.column_stack(parts)
 ```
 
-The first part standardizes the coordinate columns. If raster covariates are enabled, those values are standardized and appended. If temporal terms are enabled, day of year is converted to a phase on the annual cycle and represented with sine and cosine terms. The sine and cosine pair avoids treating late December and early January as far apart on a linear time axis.
-
-In pseudocode, the feature construction is:
-
-```text
-start with standardized x and y
-optionally append standardized raster covariates
-optionally append sin(day_of_year) and cos(day_of_year)
-pass the resulting feature row to the intensity model
-```
-
-The temporal phase comes from the observation date:
+I standardized the coordinates and raster values. Sine and cosine keep December 31 and January 1 adjacent in the annual cycle.
 
 ```python
 dates = pd.to_datetime(points[date_column], errors="coerce")
@@ -72,9 +64,9 @@ year_lengths = np.where(dates.dt.is_leap_year, 366.0, 365.0)
 phase = ((dates.dt.dayofyear.to_numpy(dtype=np.float64) - 1.0) / year_lengths) % 1.0
 ```
 
-This code maps each observation date to a value between 0 and 1 within its year. Leap years are handled by using 366 days when appropriate. The model then uses this phase through sine and cosine features, not as a raw date.
+The temporal phase is the fraction of the year that has elapsed since January 1. The calculation uses 366 days for leap years and 365 for other years.
 
-The linear IPPP is the same log-linear model as before, but the input dimension changes depending on which features are active:
+The number of inputs to the log-linear model depends on which features I included in each run.
 
 ```python
 class LinearIPPP(nn.Module):
@@ -91,7 +83,7 @@ class LinearIPPP(nn.Module):
         return torch.exp(eta)
 ```
 
-Statistically, this is
+The linear model estimates intensity as
 
 $$
 \lambda_{\text{reported}}(s,t,z)
@@ -99,9 +91,11 @@ $$
 \exp(\beta_0 + \beta^\top x),
 $$
 
-where $x$ is the constructed feature vector. Depending on the run, $x$ can include standardized coordinates, raster covariates, and cyclic temporal features. The bias is initialized at the homogeneous baseline, and the weights are initialized at zero, so the model starts from constant reported intensity. The clamp is a numerical guard on the log-intensity, not a model assumption or fitted parameter. I used a lower bound of `-50` here instead of `-20` because the Wood Thrush fits cover a much larger spatial, and sometimes space-time, exposure. The lower bound lets the model assign effectively zero intensity to some quadrature cells without truncating those values as early. The upper bound remains `20` to keep exponentiation from producing very large intensities during optimization.
+where $x$ is the feature vector. I initialized the weights at zero and the bias at the log of the homogeneous intensity, so the initial intensity is constant across the study area.
 
-The nonlinear IPPP uses the same likelihood and the same feature matrix, but replaces the linear predictor with a small neural network:
+The code shown here limits log-intensity to the range −50 to 20 before exponentiation. The earlier implementation used −20 as its lower bound. An active bound can affect the fitted total.
+
+The nonlinear IPPP uses the same likelihood and replaces the linear predictor with a small neural network.
 
 ```python
 class NonlinearIPPP(nn.Module):
@@ -137,19 +131,19 @@ class NonlinearIPPP(nn.Module):
         return torch.exp(eta)
 ```
 
-This is the first genuinely neural intensity model in these posts. The constructor builds a small feed-forward network from the feature vector to a single log-intensity value. Each hidden layer applies a linear transformation followed by `Tanh`, so the model can learn nonlinear responses to coordinates, temporal phase, and covariates. Optional dropout randomly zeros some hidden activations during training, which is a regularization device rather than a change to the point-process likelihood. The final layer maps the last hidden representation to one number, the log-intensity.
+The network estimates log-intensity from the same inputs as the linear model. Each hidden layer applies a linear transformation followed by `Tanh`. During training, dropout randomly sets some hidden activations to zero. The final layer produces a single log-intensity value.
 
-The output layer is initialized so the nonlinear model starts at the same homogeneous reported-intensity baseline as the constant and linear models. Its weights are set to zero, and its bias is set to `log(lambda_init)`. At initialization, the hidden layers do not affect the output because the final weights are zero. During training, the model can move away from that baseline if the Berman-Turner likelihood supports a more structured intensity surface.
+I initialized the output weights at zero and the bias at `log(lambda_init)`. At initialization, the hidden layers therefore have no effect on the output, and both models start at the same homogeneous intensity.
 
-In mathematical shorthand, the model represents
+The neural model estimates intensity as
 
 $$
 \lambda_{\text{reported}}(s,t,z)=\exp(f_\theta(x)),
 $$
 
-where $f_\theta$ is the neural network and $x$ is the feature vector. The `forward` method clamps the log-intensity for the same numerical reason as the linear model, then exponentiates it to return a positive intensity. Dropout and weight decay can reduce overfitting, but they do not solve the main identifiability problem in presence-only community-science data: the model can still learn reporting patterns as well as ecological structure.
+where $f_\theta$ is the neural network and $x$ is the feature vector. As in the linear model, `forward` limits log-intensity before exponentiating it. Dropout and weight decay can reduce overfitting, but neither can distinguish patterns in reporting from patterns in the birds’ distribution.
 
-The Berman-Turner grid also has to change for temporal models. For spatial-only models, each quadrature row represents a spatial cell and has an area weight. For temporal models, each spatial cell is repeated across annual-cycle bins:
+In the spatial models, each quadrature row represents a cell and its weight equals the area inside the study boundary. For the temporal models, I repeated each cell across 12 equal bins of the annual cycle.
 
 ```python
 t_edges = np.linspace(0.0, 1.0, temporal_bins + 1)
@@ -163,26 +157,55 @@ temporal_width = temporal_duration / temporal_bins
 weights = np.repeat(spatial_weights, temporal_bins) * temporal_width
 ```
 
-The important detail is the weight. A temporal quadrature point represents spatial area multiplied by time-bin width. That keeps the integral term on the same exposure scale as the reported observations.
+For temporal models, I multiplied each cell’s area inside North Carolina by the duration of the time bin across all four years.
 
-I first fit coordinate-only spatial models. These use location only, with no temporal terms and no environmental covariates. The homogeneous baseline and the constant PyTorch model match closely: the HPPP Berman-Turner log-likelihood is $-16454.7522$, and the constant model gives $-16454.7520$. The linear IPPP improves the full-window log-likelihood to $-16163.4629$, and the nonlinear IPPP improves it further to $-15801.5928$.
+## Spatial Cross-Validation
 
-That likelihood result says the nonlinear coordinate-only model fits the full dataset best in-sample. The spatial block cross-validation result is different:
+I split the projected map into five horizontal bands. I held out one band at a time, fit each model to the other four and summed the five held-out log-likelihoods. Higher scores indicate better predictive performance.
 
-```text
-HPPP:           -16484.2557
-Constant model: -16484.2489
-Linear IPPP:    -16233.1470
-Nonlinear IPPP: -16386.8575
-```
+All models in the tables include coordinates. Compare scores within each table because the spatial models use area as exposure and the temporal models use area multiplied by time.
 
-The diagnostic suggests that the coordinate-only nonlinear model is less reliable when entire spatial regions are held out. The justified conclusion is narrow: reported Wood Thrush observations are not spatially homogeneous, but the more flexible coordinate-only model is not automatically the better predictive model.
+### Spatial Models
+
+<table class="model-results" aria-label="Spatial log-likelihoods">
+  <thead>
+    <tr><th scope="col">Raster covariates</th><th scope="col">Model</th><th scope="col">Full data</th><th scope="col">Held out</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Without</td><td>Linear</td><td>−16,163.46</td><td>−16,233.15</td></tr>
+    <tr><td>Without</td><td>Neural</td><td>−15,801.59</td><td>−16,386.86</td></tr>
+    <tr><td>With</td><td>Linear</td><td>−16,145.49</td><td>−16,308.23</td></tr>
+    <tr><td>With</td><td>Neural</td><td>−15,517.53</td><td>−16,422.64</td></tr>
+  </tbody>
+</table>
+
+The homogeneous Poisson baseline scored −16,454.75 on the full data and −16,484.26 on held-out bands. The constant PyTorch model matched both within 0.01.
+
+### Temporal Models
+
+<table class="model-results" aria-label="Temporal log-likelihoods">
+  <thead>
+    <tr><th scope="col">Raster covariates</th><th scope="col">Model</th><th scope="col">Full data</th><th scope="col">Held out</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Without</td><td>Linear</td><td>−21,897.10</td><td>−21,968.92</td></tr>
+    <tr><td>Without</td><td>Neural</td><td>−21,638.21</td><td>−22,183.16</td></tr>
+    <tr><td>With</td><td>Linear</td><td>−21,890.17</td><td>−22,047.61</td></tr>
+    <tr><td>With</td><td>Neural</td><td>−21,097.43</td><td>−22,194.30</td></tr>
+  </tbody>
+</table>
+
+These models add cyclic day-of-year terms. The homogeneous baseline scored −22,466.43 on the full data and −22,495.93 on held-out bands.
+
+The neural models fit the full data better in all four comparisons. Adding raster covariates improved the fit to the full data but reduced the held-out total for both model types.
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp/wood_thrush_point_pattern.png" alt="Wood Thrush observations in North Carolina">
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp/wood_thrush_intensity_comparison.png" alt="Coordinate-only intensity comparison">
 
-The temporal run adds cyclic day-of-year terms and no raster covariates. Within that run, the nonlinear model has the best full-window likelihood and AIC. The fitted linear temporal model is
+## Seasonal Variation
+
+With coordinates and day of year, the neural model had a higher full-data likelihood and a lower AIC. The fitted linear model is
 
 <div class="wrapping-equation">
   \(\lambda_{\text{reported}}(s,t) = \exp(-26.2553\)
@@ -190,11 +213,9 @@ The temporal run adds cyclic day-of-year terms and no raster covariates. Within 
   \(-\:0.2509\sin_{\text{doy}} - 1.2839\cos_{\text{doy}}).\)
 </div>
 
-The seasonal terms are large relative to the coordinate slopes, which is plausible for a migratory bird. But the model is still fitting reported observations, not abundance.
+In the peak seasonal bin, the linear model estimates about 1.41 records per day statewide. The query can return at most one. The Poisson model can describe seasonal variation in the sample, but it cannot reproduce that daily limit.
 
-Spatial block cross-validation favors the linear temporal model over the nonlinear temporal model. The linear temporal held-out total is $-21968.9248$, while the nonlinear temporal held-out total is $-22183.1557$. The total-count simulation diagnostic also favors the linear temporal model. The observed count is 825, the linear temporal simulations have mean 824.33, and the 2.5 percent to 97.5 percent interval is 767.475 to 884.525. The nonlinear temporal simulations have mean 770.50 and an upper interval endpoint of 827.0, so they underpredict the total reported count more often.
-
-Simulation here is a diagnostic after fitting. The code samples Poisson counts from the fitted expected count in each quadrature cell:
+I simulated 500 datasets from each linear and neural model. The sample contained 825 records.
 
 ```python
 with torch.no_grad():
@@ -208,17 +229,37 @@ simulated_counts = np.random.poisson(
 simulated_totals = simulated_counts.sum(axis=1)
 ```
 
-This tests whether the fitted intensity is on the right total-count scale. It does not prove that the reported observation intensity surface represents habitat quality or abundance.
+### Mean Simulated Count
+
+<table class="model-results" aria-label="Mean simulated record counts">
+  <thead>
+    <tr><th scope="col">Predictors</th><th scope="col">Linear</th><th scope="col">Neural</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Coordinates</td><td>867.58</td><td>784.34</td></tr>
+    <tr><td>Coordinates + rasters</td><td>825.48</td><td>715.95</td></tr>
+    <tr><td>Coordinates + season</td><td>824.33</td><td>770.50</td></tr>
+    <tr><td>Coordinates + season + rasters</td><td>824.84</td><td>662.40</td></tr>
+  </tbody>
+</table>
+
+For the temporal model without rasters, the middle 95% of simulated counts ranged from about 767 to 885 for the linear fit and from 716 to 827 for the neural fit. Both ranges include 825, although the observed count falls near the upper end of the neural model’s range.
+
+In an unconstrained log-linear Poisson fit, maximizing the likelihood with a free intercept makes the fitted total match the observed count. That agreement says little about the spatial pattern.
+
+The linear model with coordinates alone gave a fitted total of 866.29. The log-intensity bound and convergence both warrant checking. The neural models underestimated the total, especially with rasters.
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_temporal/wood_thrush_temporal_intensity_curve.png" alt="Temporal seasonal intensity curve">
 
-The GIFs are useful visual diagnostics for the fitted annual cycle. They show how the reported observation intensity surface changes over day of year under the fitted model.
+In the linear model, season changes the overall intensity by the same proportion at every location. The neural model allows the seasonal pattern to vary by location.
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_temporal/gifs/wood_thrush_linear_temporal_intensity.gif" alt="Linear temporal Wood Thrush intensity animation">
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_temporal/gifs/wood_thrush_nonlinear_temporal_intensity.gif" alt="Nonlinear temporal Wood Thrush intensity animation">
 
-I also fit models with static raster covariates. The documented static covariate run uses median canopy cover, elevation matched to the canopy grid, distance to nearest waterbody, and distance to nearest coastline.
+## Environmental Covariates
+
+I added median canopy cover, elevation, distance to the nearest waterbody and distance to the coast. For the spatial models, adding these variables lowered the held-out log-likelihood by 75.08 for the linear fit and 35.79 for the neural fit.
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/raster_previews/canopy_preview.png" alt="Canopy raster preview">
 
@@ -226,39 +267,32 @@ I also fit models with static raster covariates. The documented static covariate
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/raster_previews/waterbody_distance_preview.png" alt="Distance to nearest waterbody raster preview">
 
-The static covariate run improves full-window likelihood. The nonlinear covariate model improves it the most, from $-16454.7522$ for the HPPP to $-15517.5254$. The spatial block diagnostic is more restrained. The linear static covariate model has held-out total $-16308.2251$, which is better than the HPPP but worse than the coordinate-only linear model. The nonlinear covariate model has held-out total $-16422.6430$ and is poorly calibrated in total-count simulation: the observed count is 825, while the simulated mean is 715.95.
-
-The justified conclusion is that these covariates improve in-sample fit, especially for the nonlinear model, but they do not by themselves solve the validation problem. With presence-only reported observations, covariates, broad geography, observer behavior, and reporting hotspots can be confounded.
-
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_covariates/wood_thrush_intensity_comparison.png" alt="Static covariate intensity comparison">
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_covariates/wood_thrush_nonlinear_simulated_total_count.png" alt="Static covariate nonlinear simulation diagnostic">
 
-The completed temporal-plus-covariate run combines coordinates, cyclic day-of-year terms, and the selected raster covariates. In that run, the nonlinear model has the best full-window likelihood:
+## Season and Environmental Covariates
 
-```text
-HPPP:           -22466.4252
-Constant model: -22466.4238
-Linear IPPP:    -21890.1719
-Nonlinear IPPP: -21097.4336
-```
-
-Spatial block cross-validation again gives a more cautious ranking. The linear model improves held-out likelihood over the HPPP, with held-out total $-22047.6061$ compared with $-22495.9288$. The nonlinear model has held-out total $-22194.3030$, worse than the linear model despite its better full-window likelihood. The linear model's simulated total mean is 824.844 for an observed count of 825, while the nonlinear model's simulated total mean is 662.404.
-
-The metric says the nonlinear temporal-plus-covariate model can fit the observed data very closely in-sample. The diagnostics suggest that this fit does not generalize as well spatially and is not calibrated to the total reported count. The justified conclusion is that the linear temporal-plus-covariate model is currently the more stable fit among these completed runs, even though it is less flexible.
+I then added the same four variables to the temporal models. The held-out log-likelihood fell by 78.68 for the linear model and 11.15 for the neural model.
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_temporal_covariates/wood_thrush_intensity_comparison.png" alt="Temporal plus covariate intensity comparison">
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_temporal_covariates/wood_thrush_spatial_block_cv.png" alt="Temporal plus covariate spatial block cross-validation">
 
-The main result is not that the neural IPPP is better. The nonlinear models often improve full-window likelihood, but the linear models validate more cleanly under spatial block cross-validation and total-count simulation. For eBird-style data, that distinction matters. A flexible model can fit real seasonality, broad spatial structure, habitat covariates, observer effort, reporting hotspots, and residual clustering. The likelihood alone does not separate those explanations.
+## Spatial Clustering
 
-The current conclusion is modest. Reported Wood Thrush intensity in North Carolina is not homogeneous across space or season. Cyclic temporal features are important, and raster covariates can improve in-sample fit. But in these completed runs, the more flexible neural IPPPs are less stable under the diagnostics than the simpler linear IPPPs. The fitted maps should be read as reported observation intensity surfaces, not abundance maps.
+At a distance of 1.74 km, the estimated [inhomogeneous K-function](https://search.r-project.org/CRAN/refmans/spatstat.explore/html/Kinhom.html) exceeded the Poisson reference in all eight fits. The records were more clustered at short distances than the fitted intensities would suggest. The calculation used no edge correction or simulation envelopes, so I treat this comparison as exploratory.
 
-References:
+## Interpretation
 
-Renner et al., ["Point process models for presence-only analysis"](https://doi.org/10.1111/2041-210X.12352), Methods in Ecology and Evolution, 2015.
+The linear models had higher total held-out log-likelihoods in all four comparisons. Two bands containing 515 of the 825 records accounted for most of that advantage. The neural models scored higher in the northernmost and southernmost bands in every comparison.
 
-Bernabeu, Zhuang, and Mateu, ["Spatio-Temporal Hawkes Point Processes: A Review"](https://link.springer.com/article/10.1007/s13253-024-00653-7), Journal of Agricultural, Biological and Environmental Statistics, 2025.
+Adding the four raster covariates did not improve predictions in the held-out bands overall. The maps describe the records selected by the daily query. To estimate reporting rates across North Carolina, I would use complete checklists and account for observer effort.
 
-Zuo et al., ["Transformer Hawkes Process"](https://proceedings.mlr.press/v119/zuo20a/zuo20a.pdf), ICML 2020.
+## References
+
+Berman and Turner (1992). [Approximating Point Process Likelihoods with GLIM](https://academic.oup.com/jrsssc/article/41/1/31/6990343). *Applied Statistics*, 41(1), 31–38.
+
+Fithian and Hastie (2013). [Finite-Sample Equivalence in Statistical Models for Presence-Only Data](https://pubmed.ncbi.nlm.nih.gov/25493106/). *The Annals of Applied Statistics*, 7(4), 1917–1939.
+
+Renner et al. (2015). [Point Process Models for Presence-Only Analysis](https://doi.org/10.1111/2041-210X.12352). *Methods in Ecology and Evolution*, 6(4), 366–379.
