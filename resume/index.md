@@ -31,7 +31,6 @@ Data scientist and software developer with more than six years of experience acr
 - Develop and evaluate statistical and machine learning models for pest risk assessment and risk-based sampling.
 - Analyze geospatial survey data to evaluate pest distributions, survey coverage, and detection patterns.
 - Maintain enterprise geodatabases, GIS services, and reporting systems supporting Plant Protection and Quarantine field operations.
-- Investigate data quality issues and develop procedures for identifying duplicate, incomplete, and inconsistent records.
 
 **Technology Analyst**
 
