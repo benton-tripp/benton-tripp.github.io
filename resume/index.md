@@ -17,19 +17,31 @@ permalink: /resume/
     <li>LinkedIn: <a class="resume-link" href="https://www.linkedin.com/in/bentontripp" target="_blank">linkedin.com/in/bentontripp</a></li>
 </ul>
 
-Data scientist and software developer with more than six years of experience across local government, utilities, consulting, and marketing. The analytical work has covered forecasting, machine learning, statistics, and geospatial analysis, while the development side has included dashboards, web applications, GIS tools, data pipelines, and automation.
+Data scientist and software developer with more than six years of experience across federal and local government, utilities, consulting, and marketing. My work includes statistical modeling, machine learning, geospatial analysis, data engineering, and web application development.
 
 ## Work Experience
+
+**Data Scientist**
+
+*U.S. Department of Agriculture, Animal and Plant Health Inspection Service*<br>
+*Raleigh, NC*<br>
+*November 2026 - Present*
+
+- Develop and maintain Python and SQL data pipelines supporting national plant pest surveillance and inspection programs.
+- Develop and evaluate statistical and machine learning models for pest risk assessment and risk-based sampling.
+- Analyze geospatial survey data to evaluate pest distributions, survey coverage, and detection patterns.
+- Maintain enterprise geodatabases, GIS services, and reporting systems supporting Plant Protection and Quarantine field operations.
+- Investigate data quality issues and develop procedures for identifying duplicate, incomplete, and inconsistent records.
 
 **Technology Analyst**
 
 *City of Raleigh*<br>
 *Raleigh, NC*<br>
-*June 2025 - Present*
+*June 2025 - October 2026*
 
-- Build dashboards, automate recurring work, and investigate system and process problems for Planning and Development.
+- Built dashboards, automated recurring work, and investigated system and process problems for Planning and Development.
 - Built a PyTorch computer vision application that detects and redacts engineering seals and other sensitive information in large PDF plan sets, reducing manual review.
-- Produce city population estimates and long-range forecasts using census data, housing inventories, permit activity, and spatial modeling.
+- Produced city population estimates and long-range forecasts using census data, housing inventories, permit activity, and spatial modeling.
 - Developed an ArcGIS Pro Python toolbox for internal use that downloads Census ACS 5-year tables, lists variable definitions, and creates feature classes with TIGERweb geometry for states, counties, places, tracts, and block groups.
 - Built public dashboards and more than 20 internal Power BI dashboards on review timelines, permitting, inspections, annexations, staff workload, and development activity.
 - Analyzed suburban and urban growth patterns and presented the findings to City Council and senior leadership.
@@ -110,8 +122,12 @@ Data scientist and software developer with more than six years of experience acr
 - Git
 - Unix/Linux
 - AWS (Athena, Redshift, EC2, Lambda, SageMaker, Bedrock)
+- Microsoft Azure
+- Azure Databricks
+- Microsoft SQL Server
 - Dashboards (Power BI, Shiny, Dash)
 - GIS Software (Esri Products, QGIS, GRASS GIS)
+- ArcGIS Enterprise
 - MLOps Software (Dataiku, DataRobot, MLflow, Domino Data Lab)
 - Docker
 

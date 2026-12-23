@@ -4,11 +4,11 @@ title: About
 permalink: /about/
 ---
 
-I’m Benton, a data scientist living in Johnston County, North Carolina, with my wife and two young daughters. My work revolves around geospatial analytics, advanced statistical modeling, and machine learning. Over the past six years, I’ve developed large-scale data pipelines and deployed cloud-based analytics solutions, ultimately focusing my career on spatial data science. I also have a master’s in Geospatial Information Science and Technology from NC State University.
+I’m Benton, a data scientist living in Johnston County, North Carolina, with my wife and two young daughters. I work for USDA APHIS in Plant Protection and Quarantine, where I apply statistical modeling, geospatial analysis, and data engineering to agricultural pest surveillance and risk assessment. I have a master’s degree in Geospatial Information Science and Technology from NC State University.
 
-My career path has included roles as a Data Analyst and Quantitative Analyst, where I’ve built R Shiny applications, developed machine learning models (including forecasting and NLP), integrated advanced language models, and managed ML pipelines in MLOps environments. I’ve also pursued personal research in species distribution modeling and urban growth monitoring. These experiences have sharpened my abilities in Python, R, and various data management and software development tools.
+Before joining USDA, I worked in local government, the energy sector, and consulting. My work has included population forecasting, groundwater analysis, computer vision, natural language processing, and web application development. I’ve also pursued independent research in species distribution modeling and urban growth monitoring.
 
-I enjoy bringing clarity to complex data challenges, whether through analyzing satellite imagery or designing predictive models. Teaching and sharing insights are equally important to me; I’ve led workshops and training sessions that help peers build analytical skills and stay ahead of emerging technologies.
+I also enjoy teaching and have developed and led workshops and training courses in R programming and data analysis.
 
 Outside of data science, I spend my time with family, reading, running, bird-watching, and hiking.
 

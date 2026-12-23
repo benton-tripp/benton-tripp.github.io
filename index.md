@@ -5,16 +5,16 @@ layout: home
 <div class="content-container">
    <div class="text-content">
     <p>
-      I am a data scientist with a background in geospatial analytics, advanced statistical modeling, and machine learning. I have developed large-scale data pipelines, cloud-based analytics solutions, and modern MLOps workflows, informed by over 5 years of professional experience, personal projects, and a master’s-level education in Geospatial Information Science and Technology.
+      I am a data scientist with the U.S. Department of Agriculture’s Animal and Plant Health Inspection Service (APHIS), where I work on plant pest surveillance, risk assessment, and geospatial analysis. I have more than six years of experience in statistical modeling, machine learning, and data engineering, along with a master’s degree in Geospatial Information Science and Technology from NC State University.
     </p>
     <p>
-      My work spans deep learning for object detection, time series forecasting, and natural language processing, primarily in Python and R. I rely on standard practices in software development (Git, Docker, Linux) and data management (SQL and NoSQL databases, cloud storage) to handle complex projects—ranging from high-volume satellite imagery to more traditional tabular datasets.
+      My work spans deep learning for object detection, time series forecasting, and natural language processing, primarily in Python and R. I rely on standard practices in software development (Git, Docker, Linux) and data management (SQL and NoSQL databases, cloud storage) to handle complex projects, ranging from high-volume satellite imagery to more traditional tabular datasets.
     </p>
     <p>
-      I also build and maintain web applications using tools like Flask, Jekyll, and R Shiny, enabling user-friendly analytics. Whether working with satellite imagery, LiDAR, or citizen science data, my focus is on delivering solutions that address practical needs in clear and measurable ways.
+      I also build and maintain web applications using tools like Flask, Jekyll, and R Shiny, enabling user-friendly analytics.
     </p>
     <p>
-      My interests include environmental conservation and ecological research, where I apply spatial data science to real-world challenges such as species distribution modeling and urban growth analysis. I bring a balance of rigorous analytical methods and accessible communication to each project.
+      My interests include environmental conservation and ecological research, where I apply spatial data science to real-world challenges such as species distribution modeling and urban growth analysis.
     </p>
     <p>
       Feel free to browse my portfolio for examples of my work, and get in touch if you have any questions or would like additional information.
