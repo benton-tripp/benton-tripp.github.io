@@ -2,14 +2,14 @@
 layout: post
 title: "Modeling Reported Wood Thrush Intensity with a PyTorch IPPP"
 permalink: /blog_posts/wood-thrush-nc
-last_modified_at: 2026-12-23
+last_modified_at: 2026-12-24
 ---
 
 ## Data and Sampling
 
 In the Longleaf study, I tested a PyTorch implementation of an inhomogeneous Poisson point process (IPPP) on mapped trees. Here I use the same framework to compare linear and neural models of 825 Wood Thrush records from North Carolina.
 
-I queried [eBird’s historical observations](https://documenter.getpostman.com/view/664302/S1ENwy59?version=latest) for each day from 2020 through 2023. For each species, the statewide query selects the latest observation on that date. A day with dozens of Wood Thrush reports can therefore contribute only one record, just like a day with a single report.
+I queried [eBird’s historical observations](https://documenter.getpostman.com/view/664302/S1ENwy59?version=latest) for each day from 2020 through 2023. For each species, the statewide query selects the latest observation on that date. The 825 records span 825 distinct dates. Every observation date matches its query date.
 
 The maps show where and when those records occur. Observer activity, detection and the daily selection rule all affect that pattern. The data alone cannot establish how many birds were present. I denote the intensity of the selected records by
 
@@ -161,7 +161,7 @@ For temporal models, I multiplied each cell’s area inside North Carolina by th
 
 ## Spatial Cross-Validation
 
-I split the projected map into five horizontal bands. I held out one band at a time, fit each model to the other four and summed the five held-out log-likelihoods. Higher scores indicate better predictive performance.
+I numbered five horizontal bands from 0 to 4, south to north, and held out one at a time. I used the means and standard deviations of the training observations to standardize coordinates and raster values at all observations and grid cells. I summed each model’s five held-out log-likelihoods. Higher scores indicate better predictions. I used the same five bands and random seed for all four comparisons.
 
 All models in the tables include coordinates. Compare scores within each table because the spatial models use area as exposure and the temporal models use area multiplied by time.
 
@@ -172,10 +172,10 @@ All models in the tables include coordinates. Compare scores within each table b
     <tr><th scope="col">Raster covariates</th><th scope="col">Model</th><th scope="col">Full data</th><th scope="col">Held out</th></tr>
   </thead>
   <tbody>
-    <tr><td>Without</td><td>Linear</td><td>−16,163.46</td><td>−16,233.15</td></tr>
-    <tr><td>Without</td><td>Neural</td><td>−15,801.59</td><td>−16,386.86</td></tr>
-    <tr><td>With</td><td>Linear</td><td>−16,145.49</td><td>−16,308.23</td></tr>
-    <tr><td>With</td><td>Neural</td><td>−15,517.53</td><td>−16,422.64</td></tr>
+    <tr><td>Without</td><td>Linear</td><td>−16,152.54</td><td>−16,225.14</td></tr>
+    <tr><td>Without</td><td>Neural</td><td>−15,782.45</td><td>−16,493.71</td></tr>
+    <tr><td>With</td><td>Linear</td><td>−16,145.50</td><td>−16,308.84</td></tr>
+    <tr><td>With</td><td>Neural</td><td>−15,516.62</td><td>−16,455.64</td></tr>
   </tbody>
 </table>
 
@@ -188,16 +188,16 @@ The homogeneous Poisson baseline scored −16,454.75 on the full data and −16,
     <tr><th scope="col">Raster covariates</th><th scope="col">Model</th><th scope="col">Full data</th><th scope="col">Held out</th></tr>
   </thead>
   <tbody>
-    <tr><td>Without</td><td>Linear</td><td>−21,897.10</td><td>−21,968.92</td></tr>
-    <tr><td>Without</td><td>Neural</td><td>−21,638.21</td><td>−22,183.16</td></tr>
-    <tr><td>With</td><td>Linear</td><td>−21,890.17</td><td>−22,047.61</td></tr>
-    <tr><td>With</td><td>Neural</td><td>−21,097.43</td><td>−22,194.30</td></tr>
+    <tr><td>Without</td><td>Linear</td><td>−21,897.10</td><td>−21,968.93</td></tr>
+    <tr><td>Without</td><td>Neural</td><td>−21,638.21</td><td>−22,204.55</td></tr>
+    <tr><td>With</td><td>Linear</td><td>−21,890.07</td><td>−22,052.61</td></tr>
+    <tr><td>With</td><td>Neural</td><td>−21,102.60</td><td>−22,146.77</td></tr>
   </tbody>
 </table>
 
 These models add cyclic day-of-year terms. The homogeneous baseline scored −22,466.43 on the full data and −22,495.93 on held-out bands.
 
-The neural models fit the full data better in all four comparisons. Adding raster covariates improved the fit to the full data but reduced the held-out total for both model types.
+In all four comparisons, the neural model fit the full data better, but the linear model had a higher total held-out log-likelihood.
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp/wood_thrush_point_pattern.png" alt="Wood Thrush observations in North Carolina">
 
@@ -213,7 +213,7 @@ With coordinates and day of year, the neural model had a higher full-data likeli
   \(-\:0.2509\sin_{\text{doy}} - 1.2839\cos_{\text{doy}}).\)
 </div>
 
-In the peak seasonal bin, the linear model estimates about 1.41 records per day statewide. The query can return at most one. The Poisson model can describe seasonal variation in the sample, but it cannot reproduce that daily limit.
+The linear model predicted about 172 records in the peak seasonal bin. The query returned one record on each of the 121 dates in that bin. The Poisson model allows more than one record per day.
 
 I simulated 500 datasets from each linear and neural model. The sample contained 825 records.
 
@@ -236,10 +236,10 @@ simulated_totals = simulated_counts.sum(axis=1)
     <tr><th scope="col">Predictors</th><th scope="col">Linear</th><th scope="col">Neural</th></tr>
   </thead>
   <tbody>
-    <tr><td>Coordinates</td><td>867.58</td><td>784.34</td></tr>
-    <tr><td>Coordinates + rasters</td><td>825.48</td><td>715.95</td></tr>
+    <tr><td>Coordinates</td><td>824.16</td><td>730.43</td></tr>
+    <tr><td>Coordinates + rasters</td><td>825.48</td><td>712.81</td></tr>
     <tr><td>Coordinates + season</td><td>824.33</td><td>770.50</td></tr>
-    <tr><td>Coordinates + season + rasters</td><td>824.84</td><td>662.40</td></tr>
+    <tr><td>Coordinates + season + rasters</td><td>824.84</td><td>666.47</td></tr>
   </tbody>
 </table>
 
@@ -247,7 +247,7 @@ For the temporal model without rasters, the middle 95% of simulated counts range
 
 In an unconstrained log-linear Poisson fit, maximizing the likelihood with a free intercept makes the fitted total match the observed count. That agreement says little about the spatial pattern.
 
-The linear model with coordinates alone gave a fitted total of 866.29. The log-intensity bound and convergence both warrant checking. The neural models underestimated the total, especially with rasters.
+I reran the coordinate-only linear model with both lower bounds. At −20, it predicted 866.31 records. The 1,196 cells at the bound accounted for 63.31 expected records but only 22 observed records. At −50, no cells reached the bound and the fitted total fell to 825.01. All four neural models underestimated the total.
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_temporal/wood_thrush_temporal_intensity_curve.png" alt="Temporal seasonal intensity curve">
 
@@ -259,7 +259,7 @@ In the linear model, season changes the overall intensity by the same proportion
 
 ## Environmental Covariates
 
-I added median canopy cover, elevation, distance to the nearest waterbody and distance to the coast. For the spatial models, adding these variables lowered the held-out log-likelihood by 75.08 for the linear fit and 35.79 for the neural fit.
+I added median canopy cover, elevation, distance to the nearest waterbody and distance to the coast. For the spatial models, adding these variables lowered the held-out log-likelihood by 83.71 for the linear fit and raised it by 38.07 for the neural fit.
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/raster_previews/canopy_preview.png" alt="Canopy raster preview">
 
@@ -267,17 +267,19 @@ I added median canopy cover, elevation, distance to the nearest waterbody and di
 
 <img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/raster_previews/waterbody_distance_preview.png" alt="Distance to nearest waterbody raster preview">
 
-<img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_covariates/wood_thrush_intensity_comparison.png" alt="Static covariate intensity comparison">
+<img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_covariates/wood_thrush_intensity_comparison.png" alt="Spatial intensity estimates for the homogeneous, linear and neural models with raster covariates.">
 
-<img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_covariates/wood_thrush_nonlinear_simulated_total_count.png" alt="Static covariate nonlinear simulation diagnostic">
+<img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_covariates/wood_thrush_nonlinear_simulated_total_count.png" alt="Simulated counts for the neural model with raster covariates. Its expected count of 715 is below the 825 observed records.">
 
 ## Season and Environmental Covariates
 
-I then added the same four variables to the temporal models. The held-out log-likelihood fell by 78.68 for the linear model and 11.15 for the neural model.
+Adding the same four variables to the temporal models lowered the held-out log-likelihood by 83.68 for the linear fit and raised it by 57.78 for the neural fit. In the band with 304 records, however, the neural score fell by 160.98.
 
-<img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_temporal_covariates/wood_thrush_intensity_comparison.png" alt="Temporal plus covariate intensity comparison">
+<img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_temporal_covariates/wood_thrush_intensity_comparison.png" alt="Fitted intensity on day 150 for the homogeneous, linear and neural models with seasonal terms and raster covariates.">
 
-<img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_temporal_covariates/wood_thrush_spatial_block_cv.png" alt="Temporal plus covariate spatial block cross-validation">
+<img class="sdm-eda-img" src="{{ site.baseurl }}/assets/images/wood_thrush_nippp_temporal_covariates/wood_thrush_spatial_block_cv.png" alt="Linear minus neural held-out log-likelihood by band. The linear model leads in bands 2 and 3, and the neural model leads in bands 0, 1 and 4.">
+
+With season and raster covariates, the neural model scored higher in three of the five bands. The linear model led by 207.46 in band 3, which contained 304 records. Across all five bands, its lead was 94.17.
 
 ## Spatial Clustering
 
@@ -285,9 +287,9 @@ At a distance of 1.74 km, the estimated [inhomogeneous K-function](https://searc
 
 ## Interpretation
 
-The linear models had higher total held-out log-likelihoods in all four comparisons. Two bands containing 515 of the 825 records accounted for most of that advantage. The neural models scored higher in the northernmost and southernmost bands in every comparison.
+Each model type scored higher in 10 of the 20 comparisons by band. The linear models led in all four comparisons in bands 2 and 3, which contained 515 records. The neural models led in every comparison in the two outer bands, which contained 38 records.
 
-Adding the four raster covariates did not improve predictions in the held-out bands overall. The maps describe the records selected by the daily query. To estimate reporting rates across North Carolina, I would use complete checklists and account for observer effort.
+Adding raster covariates raised the total held-out scores for both neural models and lowered them for both linear models. In each table, the linear model without rasters scored highest. The maps describe the records selected by the daily query. To estimate reporting rates across North Carolina, I would use complete checklists and account for observer effort.
 
 ## References
 
